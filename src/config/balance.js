@@ -1,4 +1,4 @@
-// Zentrale Balance-Werte für Meilenstein 1 (Arena & Spielerbewegung)
+// Zentrale Balance-Werte für Meilenstein 2 (Gegner-Spawning)
 
 export const BALANCE = {
   // Größe der Spielwelt (Arena) in Pixeln
@@ -20,5 +20,16 @@ export const BALANCE = {
   camera: {
     lerpX: 0.12,
     lerpY: 0.12,
+  },
+
+  // Einstellungen für Gegner-Spawning und Verfolgung (M2)
+  enemies: {
+    spawnIntervalMs: 1100, // Alle 1,1 Sekunden ein neuer Gegner
+    spawnMargin: 80, // Extra-Abstand außerhalb des Kamerabildschirms in Pixeln
+    maxEnemies: 120, // Sicherheitslimit für flüssige Performance im PoC
+    speed: 135, // Verfolgungstempo in Pixeln pro Sekunde
+    radius: 15, // Gegner-Radius in Pixeln
+    color: 0xef4444,
+    strokeColor: 0xfca5a5,
   },
 };

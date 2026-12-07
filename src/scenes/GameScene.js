@@ -1,4 +1,4 @@
-// Hauptspielszene für Meilenstein 1: Arena, Spielerbewegung & Kamera
+// Hauptspielszene für Meilenstein 2: Arena, Spielerbewegung, Kamera & Gegner-Spawning
 
 import { BALANCE } from '../config/balance.js';
 
@@ -9,6 +9,8 @@ export class GameScene extends Phaser.Scene {
     this.cursors = null;
     this.wasd = null;
     this.hudText = null;
+    this.enemies = null;
+    this.spawnTimer = null;
   }
 
   create() {
@@ -34,7 +36,19 @@ export class GameScene extends Phaser.Scene {
       BALANCE.camera.lerpY
     );
 
-    // 5. Steuerung (Pfeiltasten + WASD) registrieren
+    // 5. Gegner-Gruppe anlegen und Spawning starten
+    this.enemies = this.physics.add.group();
+    this.spawnTimer = this.time.addEvent({
+      delay: BALANCE.enemies.spawnIntervalMs,
+      callback: this.spawnEnemyOutsideView,
+      callbackScope: this,
+      loop: true,
+    });
+
+    // Direkt einen ersten Gegner außerhalb des Sichtbereichs spawnen
+    this.spawnEnemyOutsideView();
+
+    // 6. Steuerung (Pfeiltasten + WASD) registrieren
     this.cursors = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -43,9 +57,9 @@ export class GameScene extends Phaser.Scene {
       right: Phaser.Input.Keyboard.KeyCodes.D,
     });
 
-    // 6. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
+    // 7. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
     this.hudText = this.add
-      .text(16, 16, 'M1: Arena & Bewegung | WASD / Pfeile', {
+      .text(16, 16, 'M2: Gegner-Spawning', {
         fontSize: '15px',
         color: '#e6edf3',
         backgroundColor: '#161b22cc',
@@ -98,6 +112,94 @@ export class GameScene extends Phaser.Scene {
     this.player.body.setCircle(radius, -radius, -radius);
   }
 
+  getOffscreenSpawnPosition() {
+    const cam = this.cameras.main;
+    const margin = BALANCE.enemies.spawnMargin;
+    const { width: worldWidth, height: worldHeight } = BALANCE.world;
+
+    // Sichtbaren Bereich der Kamera in Weltkoordinaten bestimmen
+    const viewLeft = cam.scrollX;
+    const viewRight = cam.scrollX + cam.width;
+    const viewTop = cam.scrollY;
+    const viewBottom = cam.scrollY + cam.height;
+
+    // Äußeren Spawn-Rahmen knapp außerhalb des Sichtbereichs aufspannen
+    const outerLeft = viewLeft - margin;
+    const outerRight = viewRight + margin;
+    const outerTop = viewTop - margin;
+    const outerBottom = viewBottom + margin;
+
+    // Einen von 4 Rändern (oben, unten, links, rechts) zufällig wählen
+    const edge = Phaser.Math.Between(0, 3);
+    let x = 0;
+    let y = 0;
+
+    if (edge === 0) {
+      x = Phaser.Math.FloatBetween(outerLeft, outerRight);
+      y = outerTop;
+    } else if (edge === 1) {
+      x = Phaser.Math.FloatBetween(outerLeft, outerRight);
+      y = outerBottom;
+    } else if (edge === 2) {
+      x = outerLeft;
+      y = Phaser.Math.FloatBetween(outerTop, outerBottom);
+    } else {
+      x = outerRight;
+      y = Phaser.Math.FloatBetween(outerTop, outerBottom);
+    }
+
+    // Innerhalb der Weltgrenzen halten, damit Gegner nicht ins Leere spawnen
+    const pad = BALANCE.enemies.radius + 8;
+    x = Phaser.Math.Clamp(x, pad, worldWidth - pad);
+    y = Phaser.Math.Clamp(y, pad, worldHeight - pad);
+
+    return { x, y };
+  }
+
+  spawnEnemyOutsideView() {
+    if (!this.player || !this.enemies) return;
+    if (this.enemies.countActive(true) >= BALANCE.enemies.maxEnemies) return;
+
+    const { x, y } = this.getOffscreenSpawnPosition();
+    const { radius, color, strokeColor } = BALANCE.enemies;
+
+    // Einfache Platzhalter-Grafik für einen Gegner
+    const visual = this.add.graphics();
+    visual.fillStyle(color, 1);
+    visual.fillCircle(0, 0, radius);
+    visual.lineStyle(2, strokeColor, 1);
+    visual.strokeCircle(0, 0, radius);
+
+    const enemy = this.add.container(x, y, [visual]);
+    enemy.setSize(radius * 2, radius * 2);
+    this.enemies.add(enemy);
+
+    enemy.body.setCollideWorldBounds(true);
+    enemy.body.setCircle(radius, -radius, -radius);
+  }
+
+  updateEnemies() {
+    if (!this.player || !this.enemies) return;
+
+    const speed = BALANCE.enemies.speed;
+    const children = this.enemies.getChildren();
+
+    for (let i = 0; i < children.length; i += 1) {
+      const enemy = children[i];
+      if (!enemy.active || !enemy.body) continue;
+
+      const dx = this.player.x - enemy.x;
+      const dy = this.player.y - enemy.y;
+      const dir = new Phaser.Math.Vector2(dx, dy);
+
+      if (dir.lengthSq() > 0) {
+        dir.normalize().scale(speed);
+      }
+
+      enemy.body.setVelocity(dir.x, dir.y);
+    }
+  }
+
   update() {
     if (!this.player || !this.player.body) return;
 
@@ -131,11 +233,15 @@ export class GameScene extends Phaser.Scene {
       this.player.rotation = Math.atan2(moveY, moveX);
     }
 
-    // Position im HUD aktualisieren
+    // Alle Gegner kontinuierlich in Richtung Spieler bewegen
+    this.updateEnemies();
+
+    // Position und aktive Gegnerzahl im HUD aktualisieren
     const px = Math.round(this.player.x);
     const py = Math.round(this.player.y);
+    const activeEnemies = this.enemies ? this.enemies.countActive(true) : 0;
     this.hudText.setText(
-      `M1: Arena & Bewegung | WASD / Pfeile | Pos: (${px}, ${py})`
+      `M2: Gegner-Spawning | Gegner: ${activeEnemies} | Pos: (${px}, ${py})`
     );
   }
 }
