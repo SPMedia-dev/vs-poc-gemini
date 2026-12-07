@@ -1,4 +1,4 @@
-// Zentrale Balance-Werte für Meilenstein 3 (Erste Auto-Waffe)
+// Zentrale Balance-Werte für Meilenstein 4 (XP-Kristalle & Level-Up-Loop)
 
 export const BALANCE = {
   // Größe der Spielwelt (Arena) in Pixeln
@@ -12,6 +12,7 @@ export const BALANCE = {
   player: {
     speed: 260, // Bewegungstempo in Pixeln pro Sekunde
     radius: 18, // Visueller Radius / Kollisionsradius in Pixeln
+    pickupRadius: 115, // Anziehungs-/Sammelradius für XP-Kristalle in Pixeln
     color: 0x4ea8de,
     strokeColor: 0xcaf0f8,
   },
@@ -44,5 +45,39 @@ export const BALANCE = {
     projectileLifeMs: 1400, // Lebensdauer eines Projektils in Millisekunden
     color: 0xfbbf24,
     strokeColor: 0xfef08a,
+  },
+
+  // Einstellungen für XP-Kristalle, Magnet-Verhalten & Level-Up-Loop (M4)
+  xp: {
+    gemValue: 10, // XP-Wert pro Kristall
+    gemRadius: 7, // Radius eines XP-Kristalls in Pixeln
+    magnetSpeed: 420, // Anfluggeschwindigkeit zum Spieler in Pixeln pro Sekunde
+    collectDistance: 22, // Distanz zum Spieler, ab der der Kristall eingesammelt wird
+    baseXpToNextLevel: 30, // Benötigte XP für Level 2
+    xpGrowthFactor: 1.35, // Skalierung der benötigten XP pro Level
+    upgradeChoicesCount: 3, // Anzahl angezeigter Upgrade-Karten beim Level-Up
+    upgrades: {
+      fireRate: {
+        id: 'fireRate',
+        label: 'Schnelleres Feuern',
+        detail: '-18% Feuertakt',
+        intervalMultiplier: 0.82,
+        minIntervalMs: 140,
+      },
+      damage: {
+        id: 'damage',
+        label: 'Mehr Schaden',
+        detail: '+8 Schaden / Treffer',
+        damageBonus: 8,
+      },
+      moveSpeed: {
+        id: 'moveSpeed',
+        label: 'Mehr Tempo',
+        detail: '+12% Spielergeschwindigkeit',
+        speedMultiplier: 1.12,
+      },
+    },
+    gemColor: 0x34d399,
+    gemStrokeColor: 0xa7f3d0,
   },
 };
