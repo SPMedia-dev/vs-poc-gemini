@@ -1,4 +1,4 @@
-// Zentrale Balance-Werte für Meilenstein 5 (Zweite Auto-Waffe / Aura / Mehrfachprojektile)
+// Zentrale Balance-Werte für Meilensteine 6–8 (HP/Schaden, Wellen/Varianten, Game-Over & Restart)
 
 export const BALANCE = {
   // Größe der Spielwelt (Arena) in Pixeln
@@ -8,11 +8,14 @@ export const BALANCE = {
     gridSize: 80,
   },
 
-  // Einstellungen für die Spielerfigur
+  // Einstellungen für die Spielerfigur, Lebenspunkte & Kontaktschaden (M6 + M8)
   player: {
     speed: 260, // Bewegungstempo in Pixeln pro Sekunde
     radius: 18, // Visueller Radius / Kollisionsradius in Pixeln
     pickupRadius: 115, // Anziehungs-/Sammelradius für XP-Kristalle in Pixeln
+    maxHp: 100, // Maximale Lebenspunkte des Spielers
+    contactDamage: 12, // Kontaktschaden bei Gegnerberührung
+    invulnDurationMs: 750, // Unverwundbarkeitsfenster nach Treffer in ms
     color: 0x4ea8de,
     strokeColor: 0xcaf0f8,
   },
@@ -23,16 +26,46 @@ export const BALANCE = {
     lerpY: 0.12,
   },
 
-  // Einstellungen für Gegner-Spawning und Verfolgung (M2)
+  // Einstellungen für Gegner-Spawning, Wellen-Steigerung & Gegnervarianten (M2 + M7)
   enemies: {
-    spawnIntervalMs: 1100, // Alle 1,1 Sekunden ein neuer Gegner
+    spawnIntervalMs: 1100, // Basis-Spawnintervall in Millisekunden
+    minSpawnIntervalMs: 360, // Unteres Limit für spawnIntervalMs bei steigenden Wellen
+    waveDurationMs: 25000, // Dauer einer Welle in Millisekunden (25s)
+    spawnIntervalStepMs: 110, // Verkürzung des Spawnintervalls pro Welle
+    maxEnemies: 140, // Sicherheitslimit für flüssige Performance im PoC
     spawnMargin: 80, // Extra-Abstand außerhalb des Kamerabildschirms in Pixeln
-    maxEnemies: 120, // Sicherheitslimit für flüssige Performance im PoC
-    speed: 135, // Verfolgungstempo in Pixeln pro Sekunde
-    radius: 15, // Gegner-Radius in Pixeln
-    hp: 30, // Lebenspunkte pro Gegner für Treffer/Besiegen durch Auto-Waffe
-    color: 0xef4444,
-    strokeColor: 0xfca5a5,
+    variants: {
+      grunt: {
+        id: 'grunt',
+        label: 'Schwarm-Gegner',
+        speed: 135,
+        radius: 15,
+        hp: 30,
+        xpValue: 10,
+        color: 0xef4444,
+        strokeColor: 0xfca5a5,
+      },
+      rusher: {
+        id: 'rusher',
+        label: 'Schnellläufer',
+        speed: 215,
+        radius: 12,
+        hp: 20,
+        xpValue: 15,
+        color: 0xf97316,
+        strokeColor: 0xfdba74,
+      },
+      brute: {
+        id: 'brute',
+        label: 'Koloss',
+        speed: 92,
+        radius: 23,
+        hp: 75,
+        xpValue: 25,
+        color: 0xa855f7,
+        strokeColor: 0xd8b4fe,
+      },
+    },
   },
 
   // Einstellungen für die automatische Projektilwaffe (M3)
@@ -60,9 +93,9 @@ export const BALANCE = {
     strokeColor: 0xe0f2fe,
   },
 
-  // Einstellungen für XP-Kristalle, Magnet-Verhalten & Level-Up-Loop (M4 + M5)
+  // Einstellungen für XP-Kristalle, Magnet-Verhalten & Level-Up-Loop (M4–M6)
   xp: {
-    gemValue: 10, // XP-Wert pro Kristall
+    gemValue: 10, // Standard-XP-Wert pro Kristall
     gemRadius: 7, // Radius eines XP-Kristalls in Pixeln
     magnetSpeed: 420, // Anfluggeschwindigkeit zum Spieler in Pixeln pro Sekunde
     collectDistance: 22, // Distanz zum Spieler, ab der der Kristall eingesammelt wird
@@ -97,6 +130,13 @@ export const BALANCE = {
         maxBlades: 6,
         rotationMultiplier: 1.15,
         damageBonus: 4,
+      },
+      maxHpHeal: {
+        id: 'maxHpHeal',
+        label: '+25 Max-HP & Heilung',
+        detail: '+25 Max-HP und +35 HP heilen',
+        maxHpBonus: 25,
+        healAmount: 35,
       },
     },
     gemColor: 0x34d399,
