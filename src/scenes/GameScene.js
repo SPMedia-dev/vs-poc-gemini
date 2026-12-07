@@ -1,4 +1,4 @@
-// Hauptspielszene für Meilenstein 2: Arena, Spielerbewegung, Kamera & Gegner-Spawning
+// Hauptspielszene für Meilenstein 3: Arena, Spielerbewegung, Kamera, Gegner & Auto-Waffe
 
 import { BALANCE } from '../config/balance.js';
 
@@ -10,7 +10,10 @@ export class GameScene extends Phaser.Scene {
     this.wasd = null;
     this.hudText = null;
     this.enemies = null;
+    this.projectiles = null;
     this.spawnTimer = null;
+    this.weaponTimer = null;
+    this.defeatedCount = 0;
   }
 
   create() {
@@ -44,11 +47,27 @@ export class GameScene extends Phaser.Scene {
       callbackScope: this,
       loop: true,
     });
-
-    // Direkt einen ersten Gegner außerhalb des Sichtbereichs spawnen
     this.spawnEnemyOutsideView();
 
-    // 6. Steuerung (Pfeiltasten + WASD) registrieren
+    // 6. Projektil-Gruppe anlegen und Auto-Waffe starten
+    this.projectiles = this.physics.add.group();
+    this.weaponTimer = this.time.addEvent({
+      delay: BALANCE.weapon.fireIntervalMs,
+      callback: this.fireAtNearestEnemy,
+      callbackScope: this,
+      loop: true,
+    });
+
+    // Projektil-Gegner-Treffer registrieren
+    this.physics.add.overlap(
+      this.projectiles,
+      this.enemies,
+      this.handleProjectileHitEnemy,
+      null,
+      this
+    );
+
+    // 7. Steuerung (Pfeiltasten + WASD) registrieren
     this.cursors = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -57,9 +76,9 @@ export class GameScene extends Phaser.Scene {
       right: Phaser.Input.Keyboard.KeyCodes.D,
     });
 
-    // 7. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
+    // 8. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
     this.hudText = this.add
-      .text(16, 16, 'M2: Gegner-Spawning', {
+      .text(16, 16, 'M3: Erste Auto-Waffe', {
         fontSize: '15px',
         color: '#e6edf3',
         backgroundColor: '#161b22cc',
@@ -161,7 +180,7 @@ export class GameScene extends Phaser.Scene {
     if (this.enemies.countActive(true) >= BALANCE.enemies.maxEnemies) return;
 
     const { x, y } = this.getOffscreenSpawnPosition();
-    const { radius, color, strokeColor } = BALANCE.enemies;
+    const { radius, hp, color, strokeColor } = BALANCE.enemies;
 
     // Einfache Platzhalter-Grafik für einen Gegner
     const visual = this.add.graphics();
@@ -172,10 +191,115 @@ export class GameScene extends Phaser.Scene {
 
     const enemy = this.add.container(x, y, [visual]);
     enemy.setSize(radius * 2, radius * 2);
+    enemy.hp = hp;
     this.enemies.add(enemy);
 
     enemy.body.setCollideWorldBounds(true);
     enemy.body.setCircle(radius, -radius, -radius);
+  }
+
+  findNearestEnemyInRange() {
+    if (!this.player || !this.enemies) return null;
+
+    const maxRangeSq = BALANCE.weapon.range * BALANCE.weapon.range;
+    const children = this.enemies.getChildren();
+
+    let nearestEnemy = null;
+    let bestDistSq = maxRangeSq;
+
+    for (let i = 0; i < children.length; i += 1) {
+      const enemy = children[i];
+      if (!enemy.active || !enemy.body) continue;
+
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq <= bestDistSq) {
+        bestDistSq = distSq;
+        nearestEnemy = enemy;
+      }
+    }
+
+    return nearestEnemy;
+  }
+
+  fireAtNearestEnemy() {
+    if (!this.player || !this.projectiles) return;
+
+    const target = this.findNearestEnemyInRange();
+    if (!target) return;
+
+    const {
+      projectileRadius,
+      projectileSpeed,
+      projectileDamage,
+      projectileLifeMs,
+      color,
+      strokeColor,
+    } = BALANCE.weapon;
+
+    const visual = this.add.graphics();
+    visual.fillStyle(color, 1);
+    visual.fillCircle(0, 0, projectileRadius);
+    visual.lineStyle(1.5, strokeColor, 1);
+    visual.strokeCircle(0, 0, projectileRadius);
+
+    const projectile = this.add.container(this.player.x, this.player.y, [visual]);
+    projectile.setSize(projectileRadius * 2, projectileRadius * 2);
+    projectile.damage = projectileDamage;
+    this.projectiles.add(projectile);
+
+    projectile.body.setCircle(projectileRadius, -projectileRadius, -projectileRadius);
+
+    const dir = new Phaser.Math.Vector2(
+      target.x - this.player.x,
+      target.y - this.player.y
+    );
+    if (dir.lengthSq() > 0) {
+      dir.normalize().scale(projectileSpeed);
+    }
+    projectile.body.setVelocity(dir.x, dir.y);
+
+    // Projektil nach Ablauf der Lebensdauer sauber entfernen
+    this.time.delayedCall(projectileLifeMs, () => {
+      if (projectile && projectile.active) {
+        projectile.destroy();
+      }
+    });
+  }
+
+  handleProjectileHitEnemy(projectile, enemy) {
+    if (!projectile || !projectile.active || !enemy || !enemy.active) return;
+
+    const damage = projectile.damage || BALANCE.weapon.projectileDamage;
+    projectile.destroy();
+
+    enemy.hp = (enemy.hp ?? BALANCE.enemies.hp) - damage;
+    if (enemy.hp <= 0) {
+      enemy.destroy();
+      this.defeatedCount += 1;
+    }
+  }
+
+  updateProjectilesBounds() {
+    if (!this.projectiles) return;
+    const { width: worldWidth, height: worldHeight } = BALANCE.world;
+    const pad = 40;
+    const children = this.projectiles.getChildren();
+
+    for (let i = 0; i < children.length; i += 1) {
+      const proj = children[i];
+      if (!proj.active) continue;
+      if (
+        proj.x < -pad ||
+        proj.x > worldWidth + pad ||
+        proj.y < -pad ||
+        proj.y > worldHeight + pad
+      ) {
+        proj.destroy();
+      }
+    }
   }
 
   updateEnemies() {
@@ -233,15 +357,16 @@ export class GameScene extends Phaser.Scene {
       this.player.rotation = Math.atan2(moveY, moveX);
     }
 
-    // Alle Gegner kontinuierlich in Richtung Spieler bewegen
+    // Gegner verfolgen und Projektile prüfen
     this.updateEnemies();
+    this.updateProjectilesBounds();
 
-    // Position und aktive Gegnerzahl im HUD aktualisieren
+    // Status im HUD aktualisieren
     const px = Math.round(this.player.x);
     const py = Math.round(this.player.y);
     const activeEnemies = this.enemies ? this.enemies.countActive(true) : 0;
     this.hudText.setText(
-      `M2: Gegner-Spawning | Gegner: ${activeEnemies} | Pos: (${px}, ${py})`
+      `M3: Auto-Waffe | Gegner: ${activeEnemies} | Besiegt: ${this.defeatedCount} | Pos: (${px}, ${py})`
     );
   }
 }

@@ -1,4 +1,4 @@
-// Zentrale Balance-Werte für Meilenstein 2 (Gegner-Spawning)
+// Zentrale Balance-Werte für Meilenstein 3 (Erste Auto-Waffe)
 
 export const BALANCE = {
   // Größe der Spielwelt (Arena) in Pixeln
@@ -29,7 +29,20 @@ export const BALANCE = {
     maxEnemies: 120, // Sicherheitslimit für flüssige Performance im PoC
     speed: 135, // Verfolgungstempo in Pixeln pro Sekunde
     radius: 15, // Gegner-Radius in Pixeln
+    hp: 30, // Lebenspunkte pro Gegner für Treffer/Besiegen durch Auto-Waffe
     color: 0xef4444,
     strokeColor: 0xfca5a5,
+  },
+
+  // Einstellungen für die automatische Projektilwaffe (M3)
+  weapon: {
+    fireIntervalMs: 650, // Feuertakt in Millisekunden
+    range: 520, // Maximale Zielreichweite in Pixeln
+    projectileSpeed: 640, // Projektilgeschwindigkeit in Pixeln pro Sekunde
+    projectileRadius: 6, // Radius der Projektile in Pixeln
+    projectileDamage: 15, // Schaden pro Treffer
+    projectileLifeMs: 1400, // Lebensdauer eines Projektils in Millisekunden
+    color: 0xfbbf24,
+    strokeColor: 0xfef08a,
   },
 };
