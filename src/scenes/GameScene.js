@@ -1,4 +1,4 @@
-// Hauptspielszene für Meilenstein 4: XP-Kristalle, Level-Up-Auswahl & Upgrade-Loop
+// Hauptspielszene für Meilenstein 5: Zweite Auto-Waffe (Orbit-Klingen) & Upgrades
 
 import { BALANCE } from '../config/balance.js';
 
@@ -11,11 +11,11 @@ export class GameScene extends Phaser.Scene {
     this.hudText = null;
     this.enemies = null;
     this.projectiles = null;
-    this.xpGems = null;
+    this.orbitBlades = null;
     this.spawnTimer = null;
     this.weaponTimer = null;
 
-    // Laufzeitwerte & Progression (M3 + M4)
+    // Laufzeitwerte & Progression (M3–M5)
     this.defeatedCount = 0;
     this.level = 1;
     this.xp = 0;
@@ -23,10 +23,17 @@ export class GameScene extends Phaser.Scene {
     this.isLevelUpOpen = false;
     this.levelUpOverlay = null;
 
-    // Aktive Laufzeitwerte für Spieler & Waffe (erweiterbar durch Upgrades)
+    // Aktive Laufzeitwerte für Spieler, Projektilwaffe & Orbit-Klingen
     this.playerSpeed = BALANCE.player.speed;
     this.fireIntervalMs = BALANCE.weapon.fireIntervalMs;
     this.projectileDamage = BALANCE.weapon.projectileDamage;
+
+    this.orbitAngle = 0;
+    this.orbitBladeCount = BALANCE.orbitWeapon.enabledByDefault
+      ? BALANCE.orbitWeapon.count
+      : 0;
+    this.orbitAngularSpeed = BALANCE.orbitWeapon.angularSpeedRadPerSec;
+    this.orbitDamage = BALANCE.orbitWeapon.damage;
   }
 
   create() {
@@ -42,6 +49,12 @@ export class GameScene extends Phaser.Scene {
     this.playerSpeed = BALANCE.player.speed;
     this.fireIntervalMs = BALANCE.weapon.fireIntervalMs;
     this.projectileDamage = BALANCE.weapon.projectileDamage;
+    this.orbitAngle = 0;
+    this.orbitBladeCount = BALANCE.orbitWeapon.enabledByDefault
+      ? BALANCE.orbitWeapon.count
+      : 0;
+    this.orbitAngularSpeed = BALANCE.orbitWeapon.angularSpeedRadPerSec;
+    this.orbitDamage = BALANCE.orbitWeapon.damage;
 
     // 1. Physik-Welt und Kamera auf die Größe der Arena begrenzen
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
@@ -73,14 +86,18 @@ export class GameScene extends Phaser.Scene {
     });
     this.spawnEnemyOutsideView();
 
-    // 6. Projektil-Gruppe anlegen und Auto-Waffe starten
+    // 6. Projektil-Gruppe & Auto-Projektilwaffe starten
     this.projectiles = this.physics.add.group();
     this.restartWeaponTimer();
 
-    // 7. XP-Kristall-Gruppe anlegen
+    // 7. Zweite Auto-Waffe: Rotierende Orbit-Klingen aufbauen
+    this.orbitBlades = this.physics.add.group();
+    this.rebuildOrbitBlades();
+
+    // 8. XP-Kristall-Gruppe anlegen
     this.xpGems = this.physics.add.group();
 
-    // Projektil-Gegner-Treffer registrieren
+    // Kollisionen / Treffer registrieren
     this.physics.add.overlap(
       this.projectiles,
       this.enemies,
@@ -88,8 +105,15 @@ export class GameScene extends Phaser.Scene {
       null,
       this
     );
+    this.physics.add.overlap(
+      this.orbitBlades,
+      this.enemies,
+      this.handleOrbitBladeHitEnemy,
+      null,
+      this
+    );
 
-    // 8. Steuerung (Pfeiltasten + WASD) registrieren
+    // 9. Steuerung (Pfeiltasten + WASD) registrieren
     this.cursors = this.input.keyboard.createCursorKeys();
     this.wasd = this.input.keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.W,
@@ -98,9 +122,9 @@ export class GameScene extends Phaser.Scene {
       right: Phaser.Input.Keyboard.KeyCodes.D,
     });
 
-    // 9. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
+    // 10. Kleine, fixe Info-Einblendung oben links (scrollt nicht mit der Kamera)
     this.hudText = this.add
-      .text(16, 16, 'M4: XP & Level-Up', {
+      .text(16, 16, 'M5: Zweite Auto-Waffe', {
         fontSize: '15px',
         color: '#e6edf3',
         backgroundColor: '#161b22cc',
@@ -124,6 +148,104 @@ export class GameScene extends Phaser.Scene {
       callbackScope: this,
       loop: true,
     });
+  }
+
+  rebuildOrbitBlades() {
+    if (!this.orbitBlades || !this.player) return;
+
+    this.orbitBlades.clear(true, true);
+
+    const { bladeRadius, orbitRadius, color, strokeColor } =
+      BALANCE.orbitWeapon;
+
+    for (let i = 0; i < this.orbitBladeCount; i += 1) {
+      const visual = this.add.graphics();
+      visual.fillStyle(color, 1);
+      visual.fillCircle(0, 0, bladeRadius);
+      visual.lineStyle(2, strokeColor, 1);
+      visual.strokeCircle(0, 0, bladeRadius);
+
+      const angle =
+        this.orbitAngle + (i * Math.PI * 2) / Math.max(1, this.orbitBladeCount);
+      const bx = this.player.x + Math.cos(angle) * orbitRadius;
+      const by = this.player.y + Math.sin(angle) * orbitRadius;
+
+      const blade = this.add.container(bx, by, [visual]);
+      blade.setSize(bladeRadius * 2, bladeRadius * 2);
+      blade.hitCooldowns = new Map();
+      this.orbitBlades.add(blade);
+
+      blade.body.setCircle(bladeRadius, -bladeRadius, -bladeRadius);
+    }
+  }
+
+  updateOrbitBlades(deltaMs) {
+    if (!this.player || !this.orbitBlades) return;
+
+    const dtSec = deltaMs / 1000;
+    this.orbitAngle =
+      (this.orbitAngle + this.orbitAngularSpeed * dtSec) % (Math.PI * 2);
+
+    const { orbitRadius } = BALANCE.orbitWeapon;
+    const blades = this.orbitBlades.getChildren();
+    const count = blades.length;
+    if (count === 0) return;
+
+    const now = this.time.now;
+
+    for (let i = 0; i < count; i += 1) {
+      const blade = blades[i];
+      if (!blade.active) continue;
+
+      const angle = this.orbitAngle + (i * Math.PI * 2) / count;
+      const targetX = this.player.x + Math.cos(angle) * orbitRadius;
+      const targetY = this.player.y + Math.sin(angle) * orbitRadius;
+
+      blade.setPosition(targetX, targetY);
+      if (blade.body) {
+        blade.body.reset(targetX, targetY);
+      }
+
+      // Abgelaufene Gegner-Cooldowns aufräumen
+      if (blade.hitCooldowns) {
+        for (const [enemyObj, expireAt] of blade.hitCooldowns.entries()) {
+          if (!enemyObj || !enemyObj.active || expireAt <= now) {
+            blade.hitCooldowns.delete(enemyObj);
+          }
+        }
+      }
+    }
+  }
+
+  handleOrbitBladeHitEnemy(blade, enemy) {
+    if (this.isLevelUpOpen) return;
+    if (!blade || !blade.active || !enemy || !enemy.active) return;
+
+    const now = this.time.now;
+    const cooldownMs = BALANCE.orbitWeapon.hitCooldownMs;
+
+    if (!blade.hitCooldowns) {
+      blade.hitCooldowns = new Map();
+    }
+
+    const nextAllowed = blade.hitCooldowns.get(enemy) || 0;
+    if (now < nextAllowed) return;
+
+    blade.hitCooldowns.set(enemy, now + cooldownMs);
+    this.damageEnemy(enemy, this.orbitDamage);
+  }
+
+  damageEnemy(enemy, amount) {
+    if (!enemy || !enemy.active) return;
+
+    enemy.hp = (enemy.hp ?? BALANCE.enemies.hp) - amount;
+    if (enemy.hp <= 0) {
+      const dropX = enemy.x;
+      const dropY = enemy.y;
+      enemy.destroy();
+      this.defeatedCount += 1;
+      this.spawnXpGem(dropX, dropY, BALANCE.xp.gemValue);
+    }
   }
 
   drawArena(worldWidth, worldHeight, gridSize) {
@@ -331,15 +453,7 @@ export class GameScene extends Phaser.Scene {
 
     const damage = projectile.damage || this.projectileDamage;
     projectile.destroy();
-
-    enemy.hp = (enemy.hp ?? BALANCE.enemies.hp) - damage;
-    if (enemy.hp <= 0) {
-      const dropX = enemy.x;
-      const dropY = enemy.y;
-      enemy.destroy();
-      this.defeatedCount += 1;
-      this.spawnXpGem(dropX, dropY, BALANCE.xp.gemValue);
-    }
+    this.damageEnemy(enemy, damage);
   }
 
   updateXpGems() {
@@ -518,6 +632,16 @@ export class GameScene extends Phaser.Scene {
       this.projectileDamage += cfg.damageBonus;
     } else if (upgradeId === 'moveSpeed' && cfg) {
       this.playerSpeed = Math.round(this.playerSpeed * cfg.speedMultiplier);
+    } else if (upgradeId === 'orbitBlade' && cfg) {
+      this.orbitBladeCount = Math.min(
+        cfg.maxBlades,
+        this.orbitBladeCount + cfg.extraBlades
+      );
+      this.orbitAngularSpeed = Number(
+        (this.orbitAngularSpeed * cfg.rotationMultiplier).toFixed(3)
+      );
+      this.orbitDamage += cfg.damageBonus;
+      this.rebuildOrbitBlades();
     }
 
     if (this.levelUpOverlay) {
@@ -580,11 +704,11 @@ export class GameScene extends Phaser.Scene {
     const activeEnemies = this.enemies ? this.enemies.countActive(true) : 0;
 
     this.hudText.setText(
-      `M4 | Lv.${this.level} (${this.xp}/${this.xpToNextLevel} XP) | Gegner: ${activeEnemies} | Besiegt: ${this.defeatedCount} | DMG: ${this.projectileDamage} | Takt: ${this.fireIntervalMs}ms | Tempo: ${this.playerSpeed} | Pos: (${px}, ${py})`
+      `M5 | Lv.${this.level} (${this.xp}/${this.xpToNextLevel} XP) | Gegner: ${activeEnemies} | Besiegt: ${this.defeatedCount} | Klingen: ${this.orbitBladeCount} (DMG ${this.orbitDamage}) | P-DMG: ${this.projectileDamage} | Pos: (${px}, ${py})`
     );
   }
 
-  update() {
+  update(_time, delta) {
     if (!this.player || !this.player.body) return;
 
     // Während des Level-Up-Modals Bewegung und Gegner-Updates pausieren
@@ -623,8 +747,9 @@ export class GameScene extends Phaser.Scene {
       this.player.rotation = Math.atan2(moveY, moveX);
     }
 
-    // Gegner verfolgen, Projektile prüfen und XP-Kristalle einsammeln
+    // Gegner verfolgen, Orbit-Klingen rotieren, Projektile prüfen & XP einsammeln
     this.updateEnemies();
+    this.updateOrbitBlades(delta);
     this.updateProjectilesBounds();
     this.updateXpGems();
     this.updateHud();

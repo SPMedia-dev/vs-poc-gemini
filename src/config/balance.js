@@ -1,4 +1,4 @@
-// Zentrale Balance-Werte für Meilenstein 4 (XP-Kristalle & Level-Up-Loop)
+// Zentrale Balance-Werte für Meilenstein 5 (Zweite Auto-Waffe / Aura / Mehrfachprojektile)
 
 export const BALANCE = {
   // Größe der Spielwelt (Arena) in Pixeln
@@ -47,7 +47,20 @@ export const BALANCE = {
     strokeColor: 0xfef08a,
   },
 
-  // Einstellungen für XP-Kristalle, Magnet-Verhalten & Level-Up-Loop (M4)
+  // Einstellungen für die zweite Auto-Waffe: Kreisschild / Orbit-Klingen (M5)
+  orbitWeapon: {
+    enabledByDefault: true, // Direkt aktiv im PoC zum Testen
+    count: 2, // Anzahl rotierender Klingen um den Spieler
+    orbitRadius: 68, // Abstand zum Spieler in Pixeln
+    angularSpeedRadPerSec: 3.1, // Rotationsgeschwindigkeit in Radiant pro Sekunde
+    bladeRadius: 9, // Radius einer Orbit-Klinge in Pixeln
+    damage: 12, // Schaden pro Treffer
+    hitCooldownMs: 450, // Treffer-Cooldown pro Gegner in Millisekunden
+    color: 0x38bdf8,
+    strokeColor: 0xe0f2fe,
+  },
+
+  // Einstellungen für XP-Kristalle, Magnet-Verhalten & Level-Up-Loop (M4 + M5)
   xp: {
     gemValue: 10, // XP-Wert pro Kristall
     gemRadius: 7, // Radius eines XP-Kristalls in Pixeln
@@ -75,6 +88,15 @@ export const BALANCE = {
         label: 'Mehr Tempo',
         detail: '+12% Spielergeschwindigkeit',
         speedMultiplier: 1.12,
+      },
+      orbitBlade: {
+        id: 'orbitBlade',
+        label: '+1 Orbit-Klinge & Tempo',
+        detail: '+1 Klinge, +15% Rotation, +4 DMG',
+        extraBlades: 1,
+        maxBlades: 6,
+        rotationMultiplier: 1.15,
+        damageBonus: 4,
       },
     },
     gemColor: 0x34d399,
